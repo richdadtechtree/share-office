@@ -142,6 +142,8 @@ body{
   min-height:100dvh;
   line-height:1.5;
   -webkit-font-smoothing:antialiased;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
   touch-action:manipulation;
   overflow-x:hidden;
   transition:background-color .3s, color .3s;
