@@ -129,7 +129,7 @@ html[data-theme="light"]{
 /* ───────────── 기본 ───────────── */
 *{ box-sizing:border-box; }
 [hidden]{ display:none !important; }
-html{ -webkit-text-size-adjust:100%; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; overflow-x:hidden; }
 body{
   margin:0;
   font-family:var(--font);
@@ -139,8 +139,10 @@ body{
     radial-gradient(900px 560px at 100% 0%, var(--bg-2) 0%, rgba(0,0,0,0) 58%),
     var(--bg);
   min-height:100vh;
+  min-height:100dvh;
   line-height:1.5;
   -webkit-font-smoothing:antialiased;
+  touch-action:manipulation;
   overflow-x:hidden;
   transition:background-color .3s, color .3s;
 }
@@ -943,6 +945,27 @@ html[data-theme="light"] .room-tab.is-active{
 .foot-links{ display:flex; gap:12px; }
 .noscript{ padding:20px; text-align:center; }
 
+/* ───────────── 모바일 뷰포트 고정 ───────────── */
+/* iOS Safari는 입력창 글자가 16px보다 작으면 포커스할 때 화면을 확대합니다. */
+@media (max-width:900px), (pointer:coarse){
+  input, textarea, select{ font-size:16px; }
+  .composer textarea,
+  .quick-task input,
+  .quick-task select,
+  .field input,
+  .field textarea,
+  .field select,
+  .prompt-box,
+  #db-input{ font-size:16px; }
+}
+/* 주소창이 접히고 펴질 때 높이가 출렁이지 않게 dvh를 우선 사용합니다. */
+@supports (height:100dvh){
+  main{ min-height:calc(100dvh - 210px); }
+  #view-map{ --map-h:clamp(340px, min(calc(100dvh - 208px), calc((100vw - 56px) / 1.5)), 1200px); }
+  .chat-card{ height:calc(100dvh - 172px); }
+  .agenda-list{ max-height:calc(100dvh - 300px); }
+}
+
 /* ───────────── 반응형 ───────────── */
 @media (max-width:1180px){
   .frame-sub{ display:none; }
@@ -964,7 +987,7 @@ html[data-theme="light"] .room-tab.is-active{
   .only-tight{ display:grid; }
   .meeting-layout{ grid-template-columns:1fr; }
   .chat-card{ height:auto; min-height:0; }
-  .chat-log{ max-height:56vh; min-height:300px; }
+  .chat-log{ max-height:56vh; max-height:56dvh; min-height:300px; }
   .agenda-list{ max-height:none; }
   .board{ grid-template-columns:repeat(3,minmax(250px,1fr)); overflow-x:auto; padding-bottom:6px; scroll-snap-type:x proximity; }
   .col{ scroll-snap-align:start; }
@@ -1022,7 +1045,7 @@ html[data-theme="light"] .room-tab.is-active{
   .room-tabs{ gap:2px; padding:3px; }
   .room-tab{ padding:6px 6px; font-size:10.5px; gap:3px; }
   .room-tab i{ font-size:11px; }
-  .chat-log{ padding:12px 11px 6px; gap:11px; max-height:58vh; }
+  .chat-log{ padding:12px 11px 6px; gap:11px; max-height:58vh; max-height:58dvh; }
   .msg-body{ font-size:13px; padding:8px 11px; }
   .msg .avatar{ width:32px; height:32px; border-radius:10px; }
   .msg .avatar svg{ height:28px; }
@@ -1037,7 +1060,7 @@ html[data-theme="light"] .room-tab.is-active{
   .quick-task input{ flex:1 1 100%; }
   .quick-task select{ flex:1; max-width:none; }
   .kind-picker{ grid-template-columns:repeat(3,1fr); }
-  .modal{ max-height:92vh; }
+  .modal{ max-height:92vh; max-height:92dvh; }
   .seg-btn{ font-size:11.5px; padding:7px 6px; }
   .foot{ padding:2px 12px 28px; }
 }
