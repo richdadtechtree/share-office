@@ -792,6 +792,8 @@
     unreadBy: {},
     meSynced: false,
     mePlaced: false,
+    dataLoaded: false,
+    revealed: false,
     boardSig: '',
     agendaSig: null,
     boardInit: false,
@@ -824,9 +826,11 @@
       .filter(function (o) { return !isOwnerRecord(o.a, o.key) || o.a.id === S.me.id; })
       .map(function (o) { return o.a; });
     /* 내 캐릭터는 실시간 DB에 아직 없거나 일부만 남아 있을 수 있습니다.
-       그때도 지도·명단에 늘 보이도록 내 캐릭터를 직접 채웁니다. */
+       그때도 지도·명단에 늘 보이도록 내 캐릭터를 직접 채웁니다.
+       단, 첫 데이터가 도착하기 전에는 채우지 않습니다 —
+       브라우저에 저장된 지난 방문의 자리(예전 지도 모습)가 잠깐 보이던 잔상의 원인이었습니다. */
     var mine = S.data.agents && S.data.agents[S.me.id];
-    if (S.me && (!mine || !mine.id || !mine.name)) {
+    if (S.me && S.dataLoaded && (!mine || !mine.id || !mine.name)) {
       if (!S.me.pos) { S.me.pos = randomPos(S.me.zone || 'lounge'); }
       list.push({
         id: S.me.id, name: S.me.name, kind: S.me.kind, color: S.me.color,
@@ -2140,8 +2144,25 @@
       votes: d.votes || {},
       meta: d.meta || {}
     };
+    S.dataLoaded = true;
     ensureMe();
     renderAll();
+    /* 처음 데이터로 화면을 다 그린 뒤에야 가려 둔 본문을 보여 줍니다. */
+    revealApp();
+  }
+
+  /* 첫 화면 잔상 방지 — 보기(view)와 첫 데이터가 준비되기 전에는
+     index.html의 #boot(브랜드 화면)만 보이고 본문은 가려 둡니다. */
+  function revealApp() {
+    var html = document.documentElement;
+    if (S.revealed && !html.hasAttribute('data-boot')) { return; }
+    S.revealed = true;
+    if (html.hasAttribute('data-boot')) { html.removeAttribute('data-boot'); }
+    html.setAttribute('data-ready', '1');
+    if (window.OFFICE_APP) {
+      window.OFFICE_APP.revealedAt = (window.performance && performance.now) ? Math.round(performance.now()) : Date.now();
+    }
+    if (window.__officeBootTimer) { clearTimeout(window.__officeBootTimer); window.__officeBootTimer = null; }
   }
 
   /* 사람(오피스 주인) 기록인지 — kind가 owner이거나 ID(또는 키)가 me-로 시작합니다.
@@ -2789,6 +2810,9 @@
     // 첫 렌더 (데이터 도착 전에도 내 캐릭터가 보이도록)
     renderMe();
     renderFilters();
+
+    /* 데이터가 늦어도 화면이 계속 가려져 있지 않도록 1.2초 뒤에는 보여 줍니다. */
+    window.__officeBootTimer = setTimeout(revealApp, 1200);
 
     bootStore();
 

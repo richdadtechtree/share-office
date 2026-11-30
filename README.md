@@ -21,6 +21,10 @@ config.js    Firebase 주소 등 설정 (여기만 고치면 배포 끝)
 assets/      office-floorplan.png (원본) · office-floorplan.jpg (지도에 쓰는 경량본)
 ```
 
+첫 화면은 `index.html`의 `#boot`(브랜드 화면)로 시작합니다. 보기(view)와 첫 실시간 데이터가
+준비되면 `app.js`가 `data-boot`을 지우고 본문을 보여 줘서, 지난 방문의 오피스맵·캐릭터 자리가
+잠깐 비치는 잔상이 없습니다.
+
 ---
 
 ## 1. 바로 켜 보기
@@ -210,6 +214,7 @@ window.OFFICE_CONFIG = {
 | 다른 사람 화면과 다름 | 두 사람이 **같은 DB 주소**인지. 새로고침 한 번 |
 | 실시간 반영이 늦음 | 스트림(SSE)이 막힌 네트워크면 20초 폴링으로 동작합니다 |
 | iOS Safari에서 입력이 안 됨 | 최신 iOS인지, 시크릿 모드에서는 localStorage가 제한됩니다 |
+| 처음 열 때 지난 화면·지도가 잠깐 비침 | 정상입니다 — 첫 데이터가 오기 전에는 `#boot`(브랜드 화면)만 보이고 본문은 가려 둡니다. 서버에 올린 뒤에도 예전 화면이 보이면 **HTML 캐시**를 의심하세요: `/office/index.html`에 `Cache-Control: no-cache`를 주고, 응답에 `v=20261130c1`이 들어 있는지 확인 |
 
 ---
 
