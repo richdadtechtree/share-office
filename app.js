@@ -1052,6 +1052,154 @@
     return safe;
   }
 
+  /* ══════════════════════ 사진 첨부 ══════════════════════
+     Firebase Storage를 쓰지 않고, 고른 사진을 브라우저에서 줄이고 압축해
+     메시지의 image(data URL) 필드로 Realtime Database에 함께 저장합니다.
+     
+     · 긴 변 1024px, JPEG 0.78부터 시작해 용량이 넘으면 단계적으로 더 줄입니다.
+     · 공개 DB이므로 그림만 저장하고 원본 파일 이름·위치 정보는 보내지 않습니다. */
+
+  var IMG_MAX_SIDE = 1024;
+  var IMG_QUALITY = 0.78;
+  var IMG_MAX_CHARS = 420000;              /* data URL 길이 상한(대략 300KB) */
+  var IMG_MAX_FILE = 15 * 1024 * 1024;     /* 고를 수 있는 원본 크기 상한 */
+  var pendingImage = null;
+
+  /* DB에서 온 문자열이 우리가 만든 그림 data URL인지 확인합니다.
+     공개 DB라 누구나 값을 넣을 수 있으므로, 이 형식이 아니면 그리지 않습니다. */
+  function imageSrc(m) {
+    var s = m && m.image;
+    if (typeof s !== 'string' || s.length > 2000000) { return ''; }
+    return /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
+  }
+
+  function photoHTML(m) {
+    var src = imageSrc(m);
+    if (!src) { return ''; }
+    var w = Number(m.imageW) || 0;
+    var h = Number(m.imageH) || 0;
+    var size = (w && h) ? ' style="aspect-ratio:' + w + ' / ' + h + '"' : '';
+    return '<button type="button" class="msg-photo" data-photo="' + esc(m.id) + '" aria-label="사진 크게 보기">' +
+      '<img src="' + src + '" alt="첨부한 사진" loading="lazy" decoding="async"' + size + ' /></button>';
+  }
+
+  function humanSize(n) {
+    if (!n) { return ''; }
+    return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+  }
+
+  function loadImageElement(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { resolve({ img: img, url: url }); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  function loadImageBitmap(file) {
+    if (typeof createImageBitmap !== 'function') { return Promise.reject(new Error('no-bitmap')); }
+    return createImageBitmap(file).then(function (bm) { return { img: bm }; });
+  }
+
+  function drawScaled(img, maxSide) {
+    var w = img.naturalWidth || img.width || 0;
+    var h = img.naturalHeight || img.height || 0;
+    if (!w || !h) { return null; }
+    var scale = Math.min(1, maxSide / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * scale));
+    var ch = Math.max(1, Math.round(h * scale));
+    var cv = document.createElement('canvas');
+    cv.width = cw;
+    cv.height = ch;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff';          /* 투명 PNG가 검게 나오지 않게 */
+    ctx.fillRect(0, 0, cw, ch);
+    if ('imageSmoothingQuality' in ctx) { ctx.imageSmoothingQuality = 'high'; }
+    ctx.drawImage(img, 0, 0, cw, ch);
+    return { canvas: cv, w: cw, h: ch };
+  }
+
+  function compressImage(file) {
+    return loadImageElement(file).catch(function () { return loadImageBitmap(file); }).then(function (loaded) {
+      var steps = [
+        [IMG_MAX_SIDE, IMG_QUALITY], [900, 0.72], [800, 0.66],
+        [700, 0.6], [600, 0.55], [480, 0.5]
+      ];
+      var best = null;
+      for (var i = 0; i < steps.length; i++) {
+        var scaled = drawScaled(loaded.img, steps[i][0]);
+        if (!scaled) { break; }
+        var src = scaled.canvas.toDataURL('image/jpeg', steps[i][1]);
+        best = { src: src, w: scaled.w, h: scaled.h };
+        if (src.length <= IMG_MAX_CHARS) { break; }
+      }
+      if (loaded.url) { URL.revokeObjectURL(loaded.url); }
+      if (!best) { throw new Error('empty'); }
+      best.name = file.name || '사진';
+      best.bytes = Math.round(best.src.length * 0.75);
+      return best;
+    });
+  }
+
+  function renderAttachPreview() {
+    var box = $('#attach-preview');
+    if (!box) { return; }
+    if (!pendingImage) { box.hidden = true; return; }
+    var img = $('#attach-preview-img');
+    var size = $('#attach-preview-size');
+    var name = $('#attach-preview-name');
+    if (img) { img.src = pendingImage.src; }
+    if (size) { size.textContent = pendingImage.w + '×' + pendingImage.h + ' · ' + humanSize(pendingImage.bytes) + ' · 전송 전 ✕로 취소'; }
+    if (name) { name.textContent = '사진 1장'; }
+    box.hidden = false;
+  }
+
+  function clearAttach() {
+    pendingImage = null;
+    var inp = $('#chat-image-input');
+    if (inp) { inp.value = ''; }
+    renderAttachPreview();
+  }
+
+  function addImageFile(file) {
+    if (!file) { return; }
+    var name = file.name || '';
+    if ((file.type && file.type.indexOf('image/') !== 0) && !/\.(jpe?g|png|gif|webp|heic|heif)$/i.test(name)) {
+      toast('사진 파일만 붙일 수 있어요');
+      return;
+    }
+    if (file.size > IMG_MAX_FILE) {
+      toast('15MB 이하 사진만 붙일 수 있어요', 3000);
+      return;
+    }
+    var btn = $('#btn-pick-image');
+    if (btn) { btn.classList.add('is-loading'); }
+    toast('사진 준비 중…', 1200);
+    compressImage(file).then(function (picked) {
+      pendingImage = picked;
+      renderAttachPreview();
+      var input = $('#chat-input');
+      if (input) { input.focus(); }
+    }).catch(function () {
+      toast('이 사진을 열지 못했어요. 다른 사진으로 다시 시도하거나 글만 보내 주세요.', 3600);
+    }).then(function () {
+      if (btn) { btn.classList.remove('is-loading'); }
+    });
+  }
+
+  function openPhoto(mid) {
+    var m = (S.data.messages || {})[mid];
+    var src = imageSrc(m);
+    if (!src) { toast('사진을 찾지 못했어요'); return; }
+    var img = $('#lightbox-img');
+    var cap = $('#lightbox-cap');
+    if (img) { img.src = src; img.alt = '첨부한 사진'; }
+    if (cap) { cap.textContent = msgAgent(m).name + ' · ' + fmtTime(m.ts); }
+    openModal('#modal-lightbox');
+  }
+
   function votesOf(mid) {
     var v = (S.data.votes || {})[mid] || {};
     return Object.keys(v).filter(function (k) { return v[k]; });
@@ -1092,9 +1240,13 @@
       '</div>';
     var body;
     if (m.kind === 'proposal') {
-      body = '<div class="proposal" data-proposal="' + esc(m.id) + '">' + voteBlock(m) + '</div>';
+      body = '<div class="proposal" data-proposal="' + esc(m.id) + '">' + voteBlock(m) + photoHTML(m) + '</div>';
     } else {
-      body = '<div class="msg-body">' + formatBody(m.text, S.me.name) + '</div>';
+      body = photoHTML(m);
+      if (m.text && String(m.text).trim()) {
+        body += '<div class="msg-body">' + formatBody(m.text, S.me.name) + '</div>';
+      }
+      if (!body) { body = '<div class="msg-body"></div>'; }
     }
     el.innerHTML = '<span class="avatar sm">' + kindSVG(a.kind, a.color, { small: true }) + '</span>' +
       '<div class="msg-main">' + head + body + '</div>';
@@ -1181,7 +1333,7 @@
     msgs.forEach(function (m) {
       if (m.kind !== 'proposal') { return; }
       var host = log.querySelector('[data-proposal="' + cssEsc(m.id) + '"]');
-      if (host) { host.innerHTML = voteBlock(m); }
+      if (host) { host.innerHTML = voteBlock(m) + photoHTML(m); }
     });
 
     if (added && near) { scrollChatBottom(false); }
@@ -1225,6 +1377,20 @@
       line.textContent = z ? z.room : '🗂️ 전체 · 사무실 모든 방';
     }
     renderRoomTabs();
+  }
+
+  /* 모바일에서 상단 바가 실제로 차지하는 높이를 재어 CSS 변수로 넘깁니다.
+     읽기 화면(회의실)이 상단 바와 겹치지 않으면서 화면 높이를 꽉 쓰게 합니다. */
+  function syncTopHeight() {
+    var top = document.querySelector('.top');
+    if (!top) { return; }
+    var h = Math.round(top.getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--top-h', h + 'px');
+    /* 좁은 화면에서는 입력창 안내문을 짧게 — 16px 글자가 두 줄로 넘치지 않게. */
+    var input = $('#chat-input');
+    if (input && !input.value) {
+      input.placeholder = window.innerWidth <= 600 ? '메시지 입력' : '지시를 한 줄로 (@all = 전원)';
+    }
   }
 
   function renderRoomTabs() {
@@ -1492,20 +1658,32 @@
     var input = $('#chat-input');
     if (!input) { return; }
     var text = input.value.trim();
-    if (!text) { return; }
+    var img = pendingImage;
+    if (!text && !img) { return; }
     var proposal = $('#chat-proposal') && $('#chat-proposal').checked;
     var id = uid('msg');
     var room = S.channel;
     if (/@all(\s|$)/.test(text)) { room = 'all'; }
+    if (proposal && !text) {
+      toast('안건은 설명 글을 함께 적어 주세요');
+      return;
+    }
     var msg = {
       id: id, agentId: S.me.id, name: S.me.name,
       agentKind: S.me.kind, color: S.me.color,
       kind: proposal ? 'proposal' : 'chat', text: text, room: room, ts: Date.now()
     };
+    /* 사진은 줄인 그림만 담고, 원본 파일 이름·경로는 보내지 않습니다. */
+    if (img) {
+      msg.image = img.src;
+      msg.imageW = img.w;
+      msg.imageH = img.h;
+    }
     S.db.set('messages/' + id, msg);
     if (proposal) { S.db.set('votes/' + id + '/' + S.me.id, true); }
     input.value = '';
     input.style.height = 'auto';
+    clearAttach();
     if ($('#chat-proposal')) { $('#chat-proposal').checked = false; }
     hideMention();
     scrollChatBottom(true);
@@ -2296,7 +2474,41 @@
 
     $('#chat-log').addEventListener('click', function (ev) {
       var v = ev.target.closest('[data-vote]');
-      if (v) { toggleVote(v.getAttribute('data-vote')); }
+      if (v) { toggleVote(v.getAttribute('data-vote')); return; }
+      var ph = ev.target.closest('[data-photo]');
+      if (ph) { openPhoto(ph.getAttribute('data-photo')); }
+    });
+
+    // 사진 첨부 — label(for)라서 iOS·안드로이드에서 누르면 바로 사진첨이 열립니다.
+    var pickBtn = $('#btn-pick-image');
+    if (pickBtn) {
+      pickBtn.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          var inp = $('#chat-image-input');
+          if (inp) { inp.click(); }
+        }
+      });
+    }
+    var fileInp = $('#chat-image-input');
+    if (fileInp) {
+      fileInp.addEventListener('change', function () {
+        var f = fileInp.files && fileInp.files[0];
+        addImageFile(f);
+      });
+    }
+    var attachCancel = $('#attach-cancel');
+    if (attachCancel) { attachCancel.addEventListener('click', clearAttach); }
+    /* 데스크톱에서 캡처한 그림을 입력창에 그대로 붙여넣기 */
+    input.addEventListener('paste', function (ev) {
+      var items = (ev.clipboardData && ev.clipboardData.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image/') === 0) {
+          var f = items[i].getAsFile();
+          if (f) { ev.preventDefault(); addImageFile(f); }
+          return;
+        }
+      }
     });
 
     $('#agenda-list').addEventListener('click', function (ev) {
@@ -2556,6 +2768,9 @@
 
   function init() {
     initTheme();
+    syncTopHeight();
+    window.addEventListener('resize', syncTopHeight);
+    window.addEventListener('orientationchange', function () { setTimeout(syncTopHeight, 180); });
     S.me = loadMe();
     storeSet(KEY.me, JSON.stringify(S.me));
     window.OFFICE_APP.me = S.me;

@@ -620,6 +620,7 @@ html[data-theme="dark"] .zl-command{ background:rgba(22,32,58,.82); border-color
   transition:background .16s, color .16s, box-shadow .18s;
 }
 .room-tab i{ font-style:normal; font-size:12.5px; }
+.room-tab .rt-s{ display:none; }
 .room-tab:hover{ color:var(--ink); }
 .room-tab.is-active{
   background:var(--panel); color:var(--ink);
@@ -683,6 +684,39 @@ html[data-theme="light"] .room-tab.is-active{
 .mention{ color:var(--gold); background:var(--gold-soft); border-radius:5px; padding:0 3px; font-weight:800; }
 .msg.is-mention-me .msg-body{ box-shadow:inset 3px 0 0 var(--gold); }
 
+/* 사진이 붙은 말풍선 */
+.msg-photo{
+  display:block; max-width:min(100%, 460px); margin:0 0 6px; padding:0;
+  border:1px solid var(--line-soft); border-radius:14px; overflow:hidden;
+  background:var(--panel-3); cursor:zoom-in; line-height:0;
+  box-shadow:0 10px 22px -18px rgba(0,0,0,.9);
+}
+.msg-photo img{
+  display:block; width:auto; max-width:100%; height:auto; max-height:360px;
+  object-fit:cover; transition:transform .2s ease, filter .2s ease;
+}
+.msg-photo:hover img{ transform:scale(1.012); filter:brightness(1.04); }
+.msg-photo:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+/* 사진 크게 보기 */
+.lightbox{ background:rgba(3,5,8,.88); }
+.lightbox-card{
+  position:relative; margin:0; max-width:min(1100px,100%);
+  max-height:calc(100dvh - 32px); display:flex; flex-direction:column; align-items:center; gap:10px;
+}
+.lightbox-card img{
+  display:block; width:auto; height:auto; max-width:100%; max-height:calc(100dvh - 116px);
+  object-fit:contain; border-radius:14px; background:#05070a;
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.9);
+}
+.lightbox-cap{ font-size:12px; color:#e8dfd0; }
+.lightbox-close{
+  position:absolute; top:0; right:0; transform:translateY(-110%);
+  width:36px; height:36px; border-radius:50%; display:grid; place-items:center;
+  border:1px solid rgba(255,255,255,.22); background:rgba(15,18,24,.82); color:#fff;
+  font-size:15px; cursor:pointer;
+}
+
 .proposal{
   border:1px solid rgba(138,162,255,.3);
   background:linear-gradient(180deg, rgba(138,162,255,.1), rgba(138,162,255,.04));
@@ -738,6 +772,35 @@ html[data-theme="light"] .room-tab.is-active{
 .check{ display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--ink-2); cursor:pointer; }
 .check input{ accent-color:var(--gold); width:14px; height:14px; }
 .composer-foot .hint{ margin-left:auto; font-size:10.5px; color:var(--muted); }
+
+/* 붙이기 전 사진 미리보기 · 전송 전 취소 */
+.attach-preview{
+  display:flex; align-items:center; gap:10px; margin-top:8px;
+  padding:7px 8px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2);
+}
+.attach-preview img{
+  width:54px; height:54px; flex:0 0 auto; object-fit:cover;
+  border-radius:10px; border:1px solid var(--line-soft); background:var(--panel-3);
+}
+.attach-preview .ap-meta{ min-width:0; display:flex; flex-direction:column; gap:2px; }
+.attach-preview .ap-meta b{
+  font-size:12px; font-weight:750; max-width:min(56vw,320px);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.attach-preview .ap-meta span{ font-size:10.5px; color:var(--muted); }
+.attach-preview .ap-cancel{
+  margin-left:auto; width:30px; height:30px; flex:0 0 auto; border-radius:10px;
+  border:1px solid var(--line); background:var(--panel); color:var(--ink-2);
+  font-size:14px; line-height:1; cursor:pointer;
+}
+.attach-preview .ap-cancel:hover{ color:var(--ink); border-color:rgba(233,187,119,.5); }
+#btn-pick-image.is-loading{ opacity:.5; }
+/* 파일 선택은 화면에 그리지 않고 label이 대신 누릅니다. */
+.file-input{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; opacity:0; pointer-events:none;
+}
+label.plus{ -webkit-user-select:none; user-select:none; }
 
 .mention-pop{
   position:absolute; left:12px; right:12px; bottom:calc(100% - 6px);
@@ -1065,6 +1128,88 @@ html[data-theme="light"] .room-tab.is-active{
   .modal{ max-height:92vh; max-height:92dvh; }
   .seg-btn{ font-size:11.5px; padding:7px 6px; }
   .foot{ padding:2px 12px 28px; }
+}
+
+/* ───────────── 모바일 가독성 (≤768px) ───────────── */
+/* 상단 바·방 탭을 얇게 정리해 실제 채팅 영역을 넓히고,
+   글자를 키우고 줄간격을 넓혀서 작은 화면에서도 읽기 쉽게 합니다. */
+@media (max-width:768px){
+  /* 상단 바: 군더더기를 덜어 높이를 줄입니다. */
+  .top-inner{ padding:7px 10px; gap:8px; row-gap:6px; }
+  .brand-text p{ display:none; }
+  .brand-badge{ display:none; }
+  .tab{ padding:6px 6px; font-size:12px; gap:4px; }
+  .nav-pills{ order:3; flex:1 1 100%; margin:0; padding:3px; gap:2px; }
+  .agent-stack{ display:none; }
+
+  main{ padding-top:8px; }
+
+  /* 회의실 화면을 화면 높이에 맞춰 꽉 채웁니다(입력창까지 한 화면에). */
+  #view-meeting .chat-card{
+    height:calc(100dvh - var(--top-h, 92px) - 20px);
+    min-height:360px;
+  }
+  .chat-top{ padding:7px 8px 0; }
+  .room-tabs{ gap:2px; padding:3px; border-radius:11px; }
+  .room-tab{ padding:7px 8px; font-size:12px; gap:4px; }
+  .room-tab i{ font-size:11px; }
+  .chat-meta{ padding:6px 2px; font-size:11px; gap:6px; }
+
+  /* 말풍선·카드: 큰 글자, 넉넉한 줄간격과 여백 */
+  .chat-log{ padding:12px 10px 6px; gap:14px; max-height:none; min-height:0; }
+  .msg{ gap:8px; }
+  .msg .avatar{ width:30px; height:30px; border-radius:10px; }
+  .msg .avatar svg{ height:26px; }
+  .msg-head{ gap:6px; margin-bottom:5px; }
+  .msg-name{ font-size:13px; }
+  .msg-time{ font-size:11px; color:var(--ink-2); }
+  .msg-kind{ font-size:9px; }
+  .msg-room{ font-size:9.5px; }
+  .msg-body{
+    max-width:100%; font-size:15px; line-height:1.6;
+    padding:10px 13px; border-radius:4px 16px 16px 16px;
+    overflow-wrap:anywhere;
+  }
+  .proposal{ padding:12px; }
+  .proposal .p-text{ font-size:14.5px; line-height:1.6; }
+  .day-sep{ font-size:11px; }
+
+  /* 긴 링크·표·코드가 가로로 삐져나오지 않게 */
+  .msg-body, .proposal .p-text, .a-text{ overflow-wrap:anywhere; word-break:break-word; }
+  .msg-body pre, .msg-body code{ max-width:100%; overflow-x:auto; }
+  .msg-body table{ display:block; max-width:100%; overflow-x:auto; }
+  .msg-body a{ word-break:break-all; }
+
+  /* 사진 */
+  .msg-photo{ max-width:100%; margin-bottom:7px; }
+  .msg-photo img{ max-height:52dvh; }
+
+  /* 입력창 */
+  .composer{ padding:8px 8px 10px; }
+  .composer textarea{ font-size:16px; line-height:1.5; min-height:38px; }
+  .composer-bar{ border-radius:15px; padding:5px; gap:6px; }
+  .composer-bar .plus{ width:34px; height:34px; font-size:16px; }
+  .composer-bar .send{ padding:9px 14px; font-size:13px; }
+  .attach-preview{ margin-top:7px; }
+  .attach-preview img{ width:48px; height:48px; }
+  .attach-preview .ap-meta span{ font-size:10px; }
+
+  .agenda-card{ margin-top:2px; }
+  .lightbox-card img{ max-height:calc(100dvh - 104px); }
+  .lightbox-close{ width:38px; height:38px; }
+}
+
+@media (max-width:600px){
+  /* 손바닥 폭에서는 방 이름을 줄여 다섯 방이 한 줄에 다 보이게 합니다. */
+  .room-tab{ padding:7px 7px; gap:3px; }
+  .room-tab .rt-l{ display:none; }
+  .room-tab .rt-s{ display:inline; }
+}
+
+@media (max-width:400px){
+  .room-tab{ padding:6px 7px; font-size:11.5px; }
+  .tab b{ font-size:11px; }
+  .attach-preview .ap-meta b{ max-width:44vw; }
 }
 
 @media (prefers-reduced-motion:reduce){

@@ -11,7 +11,7 @@
 <meta property="og:type" content="website" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230e1218'/%3E%3Crect x='7' y='7' width='18' height='5' rx='2.5' fill='%2372c286'/%3E%3Crect x='9' y='10' width='5' height='15' rx='2.5' fill='%2372c286'/%3E%3Crect x='18' y='10' width='5' height='15' rx='2.5' fill='%2372c286'/%3E%3Ccircle cx='11.5' cy='9.5' r='.9' fill='%23111'/%3E%3Ccircle cx='20.5' cy='9.5' r='.9' fill='%23111'/%3E%3C/svg%3E" />
 <link rel="preload" as="image" href="assets/office-floorplan.jpg" />
-<link rel="stylesheet" href="style.css?v=20261129b1" />
+<link rel="stylesheet" href="style.css?v=20261130b1" />
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -159,11 +159,11 @@
       <div class="card chat-card">
         <div class="chat-top">
           <div class="room-tabs" id="room-tabs" role="tablist" aria-label="방 채널">
-            <button class="room-tab is-active" data-room-tab="all" role="tab" aria-selected="true" type="button">🗂️ 전체</button>
-            <button class="room-tab" data-room-tab="meeting" role="tab" aria-selected="false" type="button"><i aria-hidden="true">🏛️</i>대회의실<span class="rt-count" hidden></span></button>
-            <button class="room-tab" data-room-tab="command" role="tab" aria-selected="false" type="button"><i aria-hidden="true">💙</i>지휘실<span class="rt-count" hidden></span></button>
-            <button class="room-tab" data-room-tab="work" role="tab" aria-selected="false" type="button"><i aria-hidden="true">💻</i>워크스테이션<span class="rt-count" hidden></span></button>
-            <button class="room-tab" data-room-tab="lounge" role="tab" aria-selected="false" type="button"><i aria-hidden="true">☕</i>라운지<span class="rt-count" hidden></span></button>
+            <button class="room-tab is-active" data-room-tab="all" role="tab" aria-selected="true" type="button"><i aria-hidden="true">🗂️</i><span class="rt-l">전체</span><span class="rt-s">전체</span></button>
+            <button class="room-tab" data-room-tab="meeting" role="tab" aria-selected="false" type="button"><i aria-hidden="true">🏛️</i><span class="rt-l">대회의실</span><span class="rt-s">회의</span><span class="rt-count" hidden></span></button>
+            <button class="room-tab" data-room-tab="command" role="tab" aria-selected="false" type="button"><i aria-hidden="true">💙</i><span class="rt-l">지휘실</span><span class="rt-s">지휘</span><span class="rt-count" hidden></span></button>
+            <button class="room-tab" data-room-tab="work" role="tab" aria-selected="false" type="button"><i aria-hidden="true">💻</i><span class="rt-l">워크스테이션</span><span class="rt-s">워크</span><span class="rt-count" hidden></span></button>
+            <button class="room-tab" data-room-tab="lounge" role="tab" aria-selected="false" type="button"><i aria-hidden="true">☕</i><span class="rt-l">라운지</span><span class="rt-s">라운지</span><span class="rt-count" hidden></span></button>
           </div>
           <div class="chat-meta">
             <span id="chat-room-line">🏛️ 대회의실 · 회의 공간</span>
@@ -175,8 +175,18 @@
         <div class="chat-log" id="chat-log" aria-live="polite"></div>
 
         <form class="composer" id="chat-form" autocomplete="off">
+          <div class="attach-preview" id="attach-preview" hidden>
+            <img id="attach-preview-img" alt="첨부한 사진 미리보기" />
+            <div class="ap-meta">
+              <b id="attach-preview-name">사진 1장</b>
+              <span id="attach-preview-size"></span>
+            </div>
+            <button class="ap-cancel" id="attach-cancel" type="button" aria-label="사진 첨부 취소">✕</button>
+          </div>
           <div class="composer-bar">
             <button class="plus" id="btn-quick-mention" type="button" aria-label="멘션 넣기">+</button>
+            <label class="plus attach" id="btn-pick-image" for="chat-image-input" role="button" tabindex="0" aria-label="사진 첨부" title="사진 첨부">📷</label>
+            <input type="file" id="chat-image-input" class="file-input" accept="image/*" />
             <textarea id="chat-input" rows="1" maxlength="1200" placeholder="지시를 한 줄로 (@all = 전원)" aria-label="메시지 입력"></textarea>
             <button class="btn btn-amber send" type="submit" id="chat-send">보내기</button>
           </div>
@@ -421,7 +431,7 @@
       </section>
       <section>
         <h3>💬 회의실</h3>
-        <p>방마다 대화 채널이 따로 있습니다. <b>전체</b>는 사무실 모두의 대화이고, 방 탭을 고르면 그 방에서 나눈 이야기만 보입니다. <b>@이름</b>으로 에이전트를 부르고, “안건으로 올리기”를 체크하면 표결 카드가 됩니다. 찬성 3표부터 가결로 표시됩니다.</p>
+        <p>방마다 대화 채널이 따로 있습니다. <b>전체</b>는 사무실 모두의 대화이고, 방 탭을 고르면 그 방에서 나눈 이야기만 보입니다. <b>@이름</b>으로 에이전트를 부르고, “안건으로 올리기”를 체크하면 표결 카드가 됩니다. 찬성 3표부터 가결로 표시됩니다. 입력창 옆 <b>📷</b> 버튼으로 사진을 붙여 보낼 수 있고, 말풍선의 사진을 누르면 크게 보입니다.</p>
       </section>
       <section>
         <h3>🛠️ 작업실</h3>
@@ -446,9 +456,18 @@
 
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
+<!-- ══════════════ 사진 크게 보기 (라이트박스) ══════════════ -->
+<div class="overlay lightbox" id="modal-lightbox" hidden>
+  <figure class="lightbox-card" role="dialog" aria-modal="true" aria-label="사진 크게 보기">
+    <button class="lightbox-close" data-close type="button" aria-label="사진 닫기">✕</button>
+    <img id="lightbox-img" alt="첨부한 사진" />
+    <figcaption class="lightbox-cap" id="lightbox-cap"></figcaption>
+  </figure>
+</div>
+
 <noscript><p class="noscript">합동 AI 오피스는 자바스크립트가 필요합니다. 브라우저 설정에서 자바스크립트를 켜 주세요.</p></noscript>
 
-<script src="config.js?v=20261129b1"></script>
-<script src="app.js?v=20261129b1"></script>
+<script src="config.js?v=20261130b1"></script>
+<script src="app.js?v=20261130b1"></script>
 </body>
 </html>
